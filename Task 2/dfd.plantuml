@@ -1,0 +1,92 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+' Диаграмма: Архитектура экосистемы «Будущее 2.0» — переосмысленная структура
+' Описание: Переформулированная DFD-диаграмма с акцентом на автономные домены, event-driven взаимодействие и самообслуживаемую аналитику
+
+' === Пользователи ===
+Person(doctor, "Клинический специалист", "Врач, медсестра — работает с пациентами и ведёт медицинскую документацию")
+Person(finClient, "Финансовый пользователь", "Клиент или агент — инициирует платёжные операции")
+Person(analyst, "Аналитик / Руководитель", "Формирует стратегические решения на основе данных")
+
+' === Домены: логическая изоляция зон ответственности ===
+
+System_Boundary(medDomain, "Медицинский домен") {
+  System(medOperations, "Клиническая система (EMR/HIS)", "Управление пациентами, диагнозами, лечением")
+}
+
+System_Boundary(finDomain, "Финтех-домен") {
+  System(finCore, "Платформа расчётов", "Обработка транзакций, счётов, комиссий")
+  System(finProduct, "Новые финансовые продукты", "Гибкие тарифы, подписки, рассрочка")
+}
+
+System_Boundary(aiDomain, "ИИ-домен") {
+  System(aiEngine, "Сервисы искусственного интеллекта", "Модели диагностики, анализ изображений, рекомендательные системы")
+}
+
+System_Boundary(partnerDomain, "Партнёрская экосистема") {
+  System(pharmaPartner, "Фармацевтические партнёры", "Поставки лекарств, совместные программы")
+  System(devicePartner, "Производители оборудования", "Телеметрия, обновления прошивок, мониторинг устройств")
+}
+
+System_Boundary(corpDomain, "Корпоративные операции") {
+  System(corpOps, "Системы управления", "HR, инвентаризация, бюджеты, внутренние KPI")
+}
+
+System_Boundary(integrationLayer, "Платформенные сервисы") {
+  System(eventBackbone, "Шина событий и API-шлюз", "Kafka + API Gateway — центр коммуникаций между доменами")
+}
+
+System_Boundary(dataPlatform, "Платформа данных") {
+  System(rawDataLake, "Data Lake / ODS", "Хранение сырых данных всех доменов")
+  System(dmMedical, "Медицинская витрина (dmMedical)", "Готовые модели для анализа лечения, эффективности, нагрузки")
+  System(dmFinance, "Финансовая витрина (dmFin)", "Аналитика по выручке, транзакциям, продуктам")
+  System(dmCorporate, "Корпоративная витрина (dmCorp)", "Кросс-функциональные показатели и мастер-данные")
+}
+
+System_Boundary(biFrontend, "Интерфейс самообслуживания") {
+  System(dataPortal, "Портал данных", "Web-интерфейс для поиска, запросов и отчётов")
+  System(biTooling, "BI-система (Power BI)", "Визуализация, дашборды, ad-hoc аналитика")
+}
+
+' === Взаимодействия ===
+
+' Пользовательские действия
+Rel(doctor, medOperations, "Вводит данные о пациенте и лечении", "HTTPS")
+Rel(finClient, finCore, "Инициирует платёж или подписку", "API / Mobile")
+Rel(analyst, dataPortal, "Формирует запрос или строит отчёт", "Web")
+
+' Потоки событий от доменов к шине
+Rel(medOperations, eventBackbone, "Публикует события: приём, диагноз, назначение", "Kafka Producer")
+Rel(finCore, eventBackbone, "Публикует: транзакция, возврат, начисление", "Kafka Producer")
+Rel(finProduct, eventBackbone, "Публикует события нового продукта", "Kafka Producer")
+Rel(corpOps, eventBackbone, "Публикует: найм, списание, перемещение", "Kafka Producer")
+Rel(pharmaPartner, eventBackbone, "Поставка, заказ, логистика", "API / Kafka")
+Rel(devicePartner, eventBackbone, "Телеметрия, аномалии, обновления", "MQTT / Kafka")
+
+' Поток данных в платформу
+Rel(eventBackbone, rawDataLake, "Стриминг событий в реальном времени", "Kafka Consumer → S3/HDFS")
+Rel(rawDataLake, dmMedical, "ETL: очистка, агрегация, загрузка медицинских метрик", "Airflow")
+Rel(rawDataLake, dmFinance, "ETL: финансовое агрегирование", "Airflow")
+Rel(rawDataLake, dmCorporate, "ETL: корпоративные справочники и KPI", "Airflow")
+
+' Взаимодействие ИИ
+Rel(medOperations, aiEngine, "Запрашивает рекомендации по диагностике", "REST API")
+Rel(aiEngine, medOperations, "Возвращает интерпретацию и совет", "REST API")
+Rel(aiEngine, eventBackbone, "Публикует обезличенные результаты анализа", "Kafka Producer")
+Rel(eventBackbone, rawDataLake, "Результаты ИИ → Data Lake", "Stream Ingestion")
+
+' Потребление данных бизнесом
+Rel(dataPortal, dmMedical, "Чтение витрины для отчётов", "SQL")
+Rel(dataPortal, dmMedical, "Чтение витрины для отчётов", "SQL")
+Rel(dataPortal, dmFinance, "Чтение финансовых фактов", "SQL")
+Rel(dataPortal, dmCorporate, "Чтение корпоративных метрик", "SQL")
+Rel(biTooling, dmMedical, "Подключение к витрине", "Direct Query")
+Rel(biTooling, dmFinance, "Подключение к витрине", "Direct Query")
+Rel(biTooling, dmCorporate, "Подключение к витрине", "Direct Query")
+
+' === Стилизация ===
+' hide stereotypes
+' skinparam componentStyle rectangle
+
+@enduml
