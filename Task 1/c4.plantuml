@@ -1,0 +1,82 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+' Диаграмма: Архитектура унифицированной аналитической платформы "Будущее 2.0"
+' Цель: Отразить данные-центричную архитектуру с фокусом на интеграции, семантике и потоковой обработке
+
+' === Пользователи системы ===
+Person(biUser, "Бизнес-аналитик", "Формирует KPI, аналитику, отчёты")
+Person(clinician, "Медицинский специалист", "Работает с пациентами и системой здравоохранения")
+Person(finOperator, "Финансовый оператор", "Управляет транзакциями и расчётами")
+
+' === Центральная экосистема ===
+System_Boundary(future2, "Платформа «Будущее 2.0»") {
+
+  ' --- Интерфейсный уровень ---
+  Container(dataHubPortal, "Централизованный портал", "Web Application", "Единая точка доступа к аналитике")
+  Container(semanticsGateway, "Семантический шлюз", "API Gateway", "Обогащает запросы метаданными, маршрутизирует по витринам")
+  Container(biWorkstation, "Инструмент визуализации", "Power BI", "Интерактивные дашборды и отчёты")
+
+  ' --- Ядро данных ---
+  Container_Boundary(dataPlatform, "Платформа данных (Облако)") {
+
+    Container(rawStore, "Хранилище сырых данных", "Data Lake / ODS", "Приём и хранение данных в исходном виде")
+    Container(medAnalytics, "Аналитическая витрина: Медицина", "Data Mart", "Агрегированные данные по пациентам, лечению, клиникам")
+    Container(finAnalytics, "Аналитическая витрина: Финансы", "Data Mart", "Обработка платежей, контрактов, доходов")
+    Container(corpAnalytics, "Корпоративная витрина", "Data Mart", "Кросс-функциональные метрики и мастер-данные")
+
+    Container(eventBackbone, "Шина событий", "Apache Kafka", "Реал-тайм транспортировка операционных событий")
+    Container(metadataCatalog, "Единый каталог метаданных", "Metadata Registry", "Описание источников, полей, прав доступа")
+    Container(dataOrchestrator, "Оркестратор потоков", "Apache Airflow", "Управление ETL/ELT-процессами и расписаниями")
+
+  }
+
+  ' --- Доменные системы ---
+  Container_Boundary(medDomain, "Медицинская зона") {
+    Container(clinicalSystem, "Клиническая система", "Legacy + Modern", "Учёт пациентов, диагнозов, терапии")
+    Container(aiEngine, "AI/ML-движок", "Python / MLflow", "Анализ паттернов, прогнозы, поддержка решений")
+  }
+
+  Container_Boundary(finDomain, "Финансовая зона") {
+    Container(paymentPlatform, "Финансовая платформа", "Golang / Spring", "Обработка транзакций и взаиморасчётов")
+  }
+
+  ' --- Внешние источники ---
+  Container(legacyWarehouse, "Устаревшее хранилище", "MS SQL Server 2008", "Источник исторических данных (поддержка миграции)")
+
+}
+
+' === Направленные потоки данных ===
+
+' Пользовательские взаимодействия
+Rel(biUser, dataHubPortal, "Инициирует аналитические сессии", "HTTPS")
+Rel(dataHubPortal, semanticsGateway, "Направляет запросы с контекстом", "REST/JSON")
+Rel(biWorkstation, semanticsGateway, "Подключается к логическим моделям", "OData / Direct Query")
+
+' Доступ к данным через семантику
+Rel(semanticsGateway, medAnalytics, "Чтение структурированных данных", "SQL over JDBC")
+Rel(semanticsGateway, finAnalytics, "Чтение финансовых фактов", "SQL over JDBC")
+Rel(semanticsGateway, corpAnalytics, "Агрегация корпоративных метрик", "SQL over JDBC")
+Rel(semanticsGateway, metadataCatalog, "Проверка схемы и доступа", "API")
+
+' Потоки событий из операционных систем
+Rel(clinicalSystem, eventBackbone, "Публикует: поступление, диагноз, лечение", "Kafka Producer")
+Rel(paymentPlatform, eventBackbone, "Публикует: платеж, возврат, начисление", "Kafka Producer")
+
+' ETL/ELT — оркестрация и загрузка
+Rel(dataOrchestrator, eventBackbone, "Подписывается на потоки", "Kafka Consumer")
+Rel(dataOrchestrator, rawStore, "Инжестирует и нормализует", "Batch/Stream")
+Rel(dataOrchestrator, medAnalytics, "Наполняет витрину медицины", "Transform & Load")
+Rel(dataOrchestrator, finAnalytics, "Наполняет финансовую витрину", "Transform & Load")
+Rel(dataOrchestrator, corpAnalytics, "Синхронизирует справочники", "ETL Job")
+Rel(dataOrchestrator, legacyWarehouse, "Извлекает изменения (CDC)", "JDBC Polling / Change Data Capture")
+
+' Взаимодействие ИИ-компонентов
+Rel(aiEngine, clinicalSystem, "Запрашивает медицинские данные", "REST API")
+Rel(aiEngine, eventBackbone, "Публикует прогнозы и рекомендации", "Kafka Producer")
+
+' === Стилизация для ясности ===
+' hide stereotypes
+' skinparam componentStyle rectangle
+
+@enduml
